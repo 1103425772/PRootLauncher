@@ -12,7 +12,7 @@
 <img src="docs/screenshots/04-neofetch-armv7.jpg" width="24%" />
 </p>
 
-当前版本 **v39.7.71 / 1.19.0**（versionCode 171）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
+当前版本 **v39.7.72 / 1.19.0**（versionCode 172）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
 
 ---
 
@@ -39,9 +39,9 @@
 ## 快速开始
 
 1. 从 [Releases](https://github.com/1103425772/PRootLauncher/releases) 下载对应包：
-   - `PRootLauncher-v39.7.71-arm64-v8a.apk` —— 绝大多数手机（arm64）
-   - `PRootLauncher-v39.7.71-armeabi-v7a.apk` —— 老 32 位设备
-   - `PRootLauncher-v39.7.71-universal.apk` —— 不确定架构时用这个
+   - `PRootLauncher-v39.7.72-arm64-v8a.apk` —— 绝大多数手机（arm64）
+   - `PRootLauncher-v39.7.72-armeabi-v7a.apk` —— 老 32 位设备
+   - `PRootLauncher-v39.7.72-universal.apk` —— 不确定架构时用这个
 2. 安装后打开，主界面已预填 Alpine 官方源地址，直接点「下载并解压」。
 3. 列表里出现的发行版点「启动」进终端，输 `neofetch` 试试。
 4. 想跑图形桌面，打开浏览器访问 `http://127.0.0.1:8900`，用网页桌面里的
@@ -149,6 +149,21 @@ set -a; source /tmp/prlx-wayland/env; set +a
 curl -s "http://127.0.0.1:8900/api/wayvnc/status?fresh=1"
 ```
 
+**「未启动」和「0 fps 灰块」怎么来的（v39.7.72 已修）**
+
+启动脚本原来只删 runtime 里的 socket 文件，不清理上一轮的 sway / wayvnc 进程。
+旧实例还占着 5901..590N 时，新实例 bind 失败直接退出（日志里就是 `wayvnc1=no`），
+而网页连上的其实是旧合成器的输出 —— 那里面没有新起的窗口，画面永远不变，
+表现正好是「实时 0 fps」加一块灰底。现在：
+
+- 脚本第一件事就是 `pkill` 上一轮的 `wayvnc` / `sway`，等端口释放再起新的
+- 端口检测不再读 `/proc/net/tcp`（Android 的 SELinux 下容器里通常是空表，
+  旧逻辑会把刚起好的实例误判成「未监听」直接杀掉），只按进程存活判定
+- 面板标题显示 `运行中 · M/N 个输出可连`，每一路带一个绿/红点；
+  红点那一路点「补拉」就单独重拉（`POST /api/wayvnc/output/relaunch {"out":1}`）
+- 网页流端加了 5 秒读超时：连续 15 秒没有帧就直接报错并附上 wayvnc 日志，
+  不再假装 0 fps 挂着
+
 **启动诊断**（面板「启动诊断」或 `GET /api/wayvnc/dbg`）分段输出：
 
 | 段 | 内容 |
@@ -157,7 +172,7 @@ curl -s "http://127.0.0.1:8900/api/wayvnc/status?fresh=1"
 | `SOCKETS` | runtime 目录里的 socket 真伪 |
 | `LOG` | 合成器日志尾部（含 `[prlx] ver=` 版本行） |
 | `WVNC` | 每个 wayvnc 实例日志 |
-| `PORTS` | 5901–5906 监听状态（读 `/proc/net/tcp` 与 `tcp6`） |
+| `PORTS` | 5901–5906 监听状态（读 `/proc/net/tcp` 与 `tcp6`，仅供参考，Android 上可能为空） |
 | `WVCHK` | 主动自检：`--version`、依赖库、前台跑一个 5999 测试实例并给出 `probe_rc` |
 | `GUEST` | 容器内二进制 ELF 架构 |
 
@@ -221,6 +236,7 @@ curl -s "http://127.0.0.1:8900/api/wayvnc/status?fresh=1"
 | GET | `/api/wayvnc/windows` | 输出 → 窗口映射 |
 | WS | `/api/wayvnc/stream/<out>` | 单输出 JPEG 流（先发 `{"t":"geo"}`） |
 | POST | `/api/wayvnc/input` | `{out,mode,rx,ry,button,key,text}` |
+| POST | `/api/wayvnc/output/relaunch` | 单独重拉某一路输出，`{"out":1}` |
 
 ### 用 curl 走一遍
 
