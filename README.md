@@ -12,7 +12,7 @@
 <img src="docs/screenshots/04-neofetch-armv7.jpg" width="24%" />
 </p>
 
-当前版本 **v37.3 / 1.17.3**（versionCode 57）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
+当前版本 **v39.7.71 / 1.19.0**（versionCode 171）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
 
 ---
 
@@ -22,47 +22,146 @@
 |---|---|
 | **下载即跑** | 主界面填 rootfs 下载链接（`.tar.gz` / `.tar.xz`）或选本地文件，自动解压、修权限、识别发行版 |
 | **真终端，不是玩具** | 接入 Termux `terminal-emulator` / `terminal-view` 源码 + `libtermux.so`，完整 pty、ANSI 彩色、光标、退格、Ctrl 组合键都正常 |
+| **网页终端** | 内置 ttyd 式 web 终端（xterm.js + pty + WebSocket），浏览器直接开，多标签、可缩放字号；**默认直接进容器**，不是宿主 shell |
 | **多标签** | 单个窗口最多 5 个终端会话，标签栏点击切换，长按关闭 |
-| **快捷键栏** | `ESC` `TAB` `CTRL` `ALT` `HOME` `↑` `END` `PGUP` `←` `↓` `→` `PGDN`；`CTRL`/`ALT` 是 toggle，点亮后下一次按键自动带修饰 |
-| **最小化回主界面** | 点 `-` 或系统返回键直接回主界面，proot 进程留在后台继续跑，不 `finish`、不 `shutdown` |
-| **运行中窗口列表** | 主界面顶部列出所有活着的终端窗口，点「打开」切回去，点「✕」直接关掉 |
+| **快捷键栏** | `ESC` `TAB` `CTRL` `HOME` `↑` `END` `PGUP` `←` `↓` `→` `PGDN`；`CTRL` 是 toggle，点亮后下一次按键自动带修饰 |
+| **X11 图形链路** | Xvfb + prlx 自带截图流：网页里每个 X 窗口 = 一个独立窗口，实时 JPEG 推流，触控与键盘直接打到 X |
+| **Wayland 图形链路** | sway（headless）+ wayvnc 多输出：每个虚拟输出 = 网页里一个独立窗口，内置 RFB 客户端，手势和 X11 一模一样 |
+| **网页桌面** | Manjaro 风 Web 桌面（`127.0.0.1:8900`），应用图标、窗口管理、终端、文件、设置都在里面 |
 | **跨架构** | 内置 QEMU（arm64 + arm 32 位两套），自动探测 rootfs 架构，天玑 7300 上跑 `ubuntu-amd64` 的 `apt update` 实测正常 |
-| **三种启动方式** | 长按容器项：Web 终端（自动装 ttyd）/ 进入 RootFS（Shell）/ 运行 X11 程序 |
-| **X11** | 用 `app_process` 拉起 Termux:X11 server，旧版 loader 自动回退（修 Android 12+ 的 exit 134） |
 | **声音** | 内置 pulseaudio 17.0 + AudioTrack 桥接，走 AAudio 降级链，Android 16 正常出声 |
-| **本地 API** | 一套 REST + WebSocket + 裸 TCP 三种接入，所有功能都能远程调用：列 rootfs、下载/删除/重命名、起会话、转发终端、端口转发 |
-| **自定义 DISPLAY** | 主界面可填任意 `DISPLAY`（`:0` / `:1` / `127.0.0.1:10.0`），也可按单次会话覆盖 |
-| **主题** | Material 3，12 种预设色 + 任意 HEX，浅色/深色/跟随系统 |
+| **本地 API** | 一套 REST + WebSocket + 裸 TCP 三种接入，所有功能都能远程调用 |
+| **自定义 DISPLAY** | 主界面可填任意 `DISPLAY`，也可按单次会话覆盖 |
+| **主题** | Material 3，预设色 + 任意 HEX，浅色/深色/跟随系统 |
 
 ---
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/1103425772/PRootLauncher/releases) 下载 `PRootLauncher-v37.2-hi.apk`（Android 12+）。
+1. 从 [Releases](https://github.com/1103425772/PRootLauncher/releases) 下载对应包：
+   - `PRootLauncher-v39.7.71-arm64-v8a.apk` —— 绝大多数手机（arm64）
+   - `PRootLauncher-v39.7.71-armeabi-v7a.apk` —— 老 32 位设备
+   - `PRootLauncher-v39.7.71-universal.apk` —— 不确定架构时用这个
 2. 安装后打开，主界面已预填 Alpine 官方源地址，直接点「下载并解压」。
 3. 列表里出现的发行版点「启动」进终端，输 `neofetch` 试试。
-4. 想跑桌面就装 [Termux:X11](https://github.com/termux/termux-x11)，长按容器项选「运行 X11 程序」。
+4. 想跑图形桌面，打开浏览器访问 `http://127.0.0.1:8900`，用网页桌面里的
+   「Wayland 多窗口」或 xapp 图标。
 
 装应用需要给「所有文件访问权限」，否则解压 rootfs 会失败。
 
+> 装新 APK 后请把 App 后台**完全划掉再重开**，否则可能仍跑着旧的 `libprlx.so`。
+> 面板日志里 `[prlx] ver=` 那行就是当前实际运行的版本。
+
 ---
 
-## 终端操作
+## 网页终端
 
-**标签**
-右上角 `+` 新建（上限 5 个），标签栏点数字切换，长按标签关闭。
+工具栏从左到右：
+
+| 按钮 | 作用 |
+|---|---|
+| `容器` | 进入当前选中的 rootfs（**默认模式**） |
+| `本机` | App 进程自己的 Android shell（提示符在 `files/tmp`，不是容器） |
+| `宿主` | 宿主侧命令执行（Arch 检测 + qemu 前导），不进容器 |
+| 容器下拉 | 选中 rootfs；改动下拉会立刻新开会话 |
+| `QEMU · 自动` | 按 rootfs 架构自动选模拟器；`不使用` = 纯宿主架构 |
+| `检测` | 打印宿主 / 容器架构、`/opt/qemu` 就绪情况 |
+| `新建终端` | 用当前容器重开一个会话 |
+| `真实模拟` | Tiny Container：伪造 `/proc`、`/sys`、selinux，绕过容器检测 |
+| `新窗口` | 另开一个终端窗口，不影响当前会话 |
+| `启动音频` | 起 pulseaudio 桥接 |
+| `局域网` | 打印本机与局域网入口地址 |
+| `X11` | 只给手动启动 Xvfb 的命令（**不再自动启动**） |
+| `诊断` | 容器 / X / 通道一次性体检，结果直接打印在终端 |
+| `清屏` | 清屏 |
+
+**默认进容器。** v39.7.71 之前，终端初始化完会直接连 App 自己的宿主 shell，
+下拉里选着容器却落到 `files/tmp`；现在启动时先等 `/api/roots` 就绪，
+用选中（或默认）的容器开会话，一个 rootfs 都没有才回退宿主 shell。
+
+**Xvfb 改为手动。** X11 只是可选链路，Wayland 会话根本不需要 X 服务。
+终端页不再自动探测、也不代你启动 Xvfb；点 `X11` 按钮只会显示一条可复制的命令：
+
+```bash
+Xvfb :99 -screen 0 1280x720x24 -nolisten tcp -ac -noreset &
+```
+
+在容器里手动执行它即可。xapp / xwin 页面打开时仍会「连不上才起」地确保 X 可用；
+你自己起的 Xvfb 只要能被连上，prlx 不会去动它。
 
 **快捷键栏**
-底部一排 `ESC TAB CTRL ALT HOME ↑ END PGUP ← ↓ → PGDN`。
-`CTRL` / `ALT` 点一下高亮，下一次按键自动加修饰，按完其他键自动取消。
+底部一排 `ESC TAB CTRL HOME ↑ END PGUP ← ↓ → PGDN DEL`。
+`CTRL` / `ALT` 点一下高亮，下一次按键自动加修饰，按完自动取消。
 `vim`、`less`、`top`、`htop` 都能正常用。
 
 **最小化 vs 退出**
 - `-` 按钮 / 返回键 → 回主界面，容器继续在后台跑
 - `退出` 按钮 → 结束会话，收回资源
 
-**主界面「运行中窗口」**
-每张卡片显示 rootfs 名称，`打开` 切回终端，`✕` 关闭。主界面本身也算一个窗口，回到这里就能再选别的发行版另开一个，互不干扰。
+---
+
+## 图形桌面
+
+两条链路互相独立，端口不冲突，可以同时开。
+
+### X11（Xvfb + 实时流）
+
+1. 容器里装依赖：`apt-get install -y xvfb xterm`（或你发行版对应包名）。
+2. 起 Xvfb：见上一节的手动命令，或让 xapp 页面自己确保。
+3. 网页桌面打开 `xapp`，里面每个 X 窗口会实时推流过来。
+
+- 画面：`GET /api/xwin/list` 列窗口，`WS /api/xwin/ws?win=&fps=&q=&scale=` 推 JPEG 帧
+- 输入：`POST /api/xwin/input`，`{win, mode, rx, ry, button, key, text}`
+- 手势：**单指=左键**、**长按=右键**、**双指=中键**、`⌨` 调输入法
+- 「缩放」= 改远端窗口尺寸（`ConfigureWindow` 夹到屏幕内），不是把画面放大
+
+### Wayland（sway headless + wayvnc）
+
+1. 容器里装：`apt-get install -y --no-install-recommends sway wayvnc foot fonts-noto-cjk`
+2. 网页桌面打开「Wayland 多窗口」面板，选 `2 窗 / 3 窗 / 4 窗`，点「启动」。
+3. 面板显示「运行中 · N 个虚拟输出」后，在**新开的终端**里起程序：
+
+```bash
+foot &
+```
+
+4. 程序落到某个输出，网页桌面会自动多出一个窗口（标题就是程序标题）。
+
+原理与要点：
+
+- sway 用 `WLR_BACKENDS=headless`、`WLR_HEADLESS_OUTPUTS=N`、`WLR_RENDERER=pixman`
+- 每个输出一个 wayvnc 实例（`-r -f 30 -o HEADLESS-N 127.0.0.1 590N`）
+- sway 在 proot 里会因 `setuid(0)` 假成功而拒绝启动，prlx 会写一个
+  `/usr/local/lib/prlx-noroot.so` 垫片（stub `setuid/setgid/setresuid/setresgid` 返回 -1）
+- runtime 目录固定 `/tmp/prlx-wayland`，启动脚本会把实际
+  `XDG_RUNTIME_DIR` / `WAYLAND_DISPLAY` 落盘到 `/tmp/prlx-wayland/env`
+- 网页终端、桌面图标启动、通用命令三条入口都会自动注入这两个变量；
+  已经开着的旧终端可以手动接上：
+
+```bash
+set -a; source /tmp/prlx-wayland/env; set +a
+```
+
+- 手势与 X11 一致：单指=左键、长按=右键、双指=中键、`⌨` 输入法
+- 手动起完想让网页接管，先打一次状态接口，prlx 会从 socket 反推并开始轮询：
+
+```bash
+curl -s "http://127.0.0.1:8900/api/wayvnc/status?fresh=1"
+```
+
+**启动诊断**（面板「启动诊断」或 `GET /api/wayvnc/dbg`）分段输出：
+
+| 段 | 内容 |
+|---|---|
+| `HOST` | 宿主侧 rootfs / tmp 路径 / 架构 |
+| `SOCKETS` | runtime 目录里的 socket 真伪 |
+| `LOG` | 合成器日志尾部（含 `[prlx] ver=` 版本行） |
+| `WVNC` | 每个 wayvnc 实例日志 |
+| `PORTS` | 5901–5906 监听状态（读 `/proc/net/tcp` 与 `tcp6`） |
+| `WVCHK` | 主动自检：`--version`、依赖库、前台跑一个 5999 测试实例并给出 `probe_rc` |
+| `GUEST` | 容器内二进制 ELF 架构 |
+
+`probe_rc=124` 是超时（前台挂起不服务）；`139` 是崩；`1` 是自己退出。
 
 ---
 
@@ -79,9 +178,7 @@
 
 **默认不需要 token**：服务只监听 `127.0.0.1`，本机任何程序直接访问即可。只有打开「允许局域网访问」（绑定 `0.0.0.0`）时才要求 token，此时用 `X-Api-Token` 请求头或 `?token=` 传入。
 
-> v37.2 起握手阶段不再做 WS 鉴权，`ws://127.0.0.1:8765/api/v1/ws` 直接可连，不会再有 401。
-
-### 端点
+### 容器端
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
@@ -100,31 +197,50 @@
 | DELETE | `/api/v1/sessions/{id}` | 结束会话 |
 | POST | `/api/v1/sessions/{id}/input` | 写入按键，`{"data":"ls\n"}` |
 | GET | `/api/v1/sessions/{id}/output?since=N&limit=200` | 增量读输出 |
-| POST | `/api/v1/exec` | 一次性执行命令，`{"rootfs":"...","cmd":"uname -a","timeout":30000}`，返回 `output` 与 `code` |
-| GET / POST | `/api/v1/forward` | 列 / 加端口转发，`{"listen":8080,"port":80}` |
+| POST | `/api/v1/exec` | 一次性执行命令，`{"rootfs":"...","cmd":"uname -a","timeout":30000}` |
+| GET/POST | `/api/v1/forward` | 列 / 加端口转发，`{"listen":8080,"port":80}` |
 | DELETE | `/api/v1/forward/{id}` | 删转发 |
+
+### 增强包（网页桌面，端口 8900）
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/api/info` | 版本、DISPLAY、X socket、内存、uptime |
+| GET | `/api/roots` | 网页里的容器列表 |
+| GET | `/api/term/new` | 新建容器会话（返回 App 侧 ws 地址） |
+| POST | `/api/exec` | 容器内一次性执行 |
+| GET | `/api/diag` | 容器 / X / 通道体检 |
+| GET | `/api/xvfb/status` | X 服务状态（手动启动前可查） |
+| POST | `/api/xvfb/start` | 起一个带 `-listen tcp` 的 Xvfb |
+| GET | `/api/xwin/list` | X 窗口列表 |
+| WS | `/api/xwin/ws?win=&fps=&q=&scale=` | X 窗口实时 JPEG 流 |
+| POST | `/api/xwin/input` | `{win,mode,rx,ry,button,key,text}` |
+| GET | `/api/wayvnc/status?fresh=1` | Wayland 状态（sockets/outputs/running） |
+| POST | `/api/wayvnc/start` | 启动 sway + wayvnc 多输出 |
+| GET | `/api/wayvnc/dbg` | 分段启动诊断 |
+| GET | `/api/wayvnc/windows` | 输出 → 窗口映射 |
+| WS | `/api/wayvnc/stream/<out>` | 单输出 JPEG 流（先发 `{"t":"geo"}`） |
+| POST | `/api/wayvnc/input` | `{out,mode,rx,ry,button,key,text}` |
 
 ### 用 curl 走一遍
 
 ```bash
-TK=$(curl -s http://127.0.0.1:8765/api/v1/status | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl -s -H "Authorization: Bearer $TK" http://127.0.0.1:8765/api/v1/rootfs
+curl -s http://127.0.0.1:8765/api/v1/status
+```
 
-# 起一个 x86_64 会话，并指定 DISPLAY
-curl -s -X POST -H "Authorization: Bearer $TK" -H 'Content-Type: application/json' \
-  -d '{"rootfs":"alpine-3.20.9-x86_64","display":":1"}' \
-  http://127.0.0.1:8765/api/v1/sessions
+```bash
+curl -s -X POST -H "Content-Type: application/json" -d '{"rootfs":"ubuntu-rootfs-arm64"}' http://127.0.0.1:8765/api/v1/sessions
+```
 
-# 往里敲命令
-curl -s -X POST -H "Authorization: Bearer $TK" -H 'Content-Type: application/json' \
-  -d '{"data":"neofetch\n"}' http://127.0.0.1:8765/api/v1/sessions/<id>/input
+```bash
+curl -s -X POST -H "Content-Type: application/json" -d '{"rootfs":"ubuntu-rootfs-arm64","cmd":"uname -a"}' http://127.0.0.1:8765/api/v1/exec
 ```
 
 ### 用裸 TCP
 
 ```bash
 nc 127.0.0.1 8766
-{"method":"GET","path":"/api/v1/status","token":"<token>"}
+{"method":"GET","path":"/api/v1/status"}
 ```
 
 ### 自定义 DISPLAY
@@ -135,31 +251,49 @@ nc 127.0.0.1 8766
 2. 容器内注入 `DISPLAY=:1`；
 3. `.X11-unix/X1` 通过 proot bind 进 rootfs 的 `/tmp/.X11-unix`。
 
-> 只支持本地编号写法（`:0` / `:1` / `:2`）。`127.0.0.1:10.0` 这种会归一化成 `:10`，因为 X server 只监听 unix socket，不监听 TCP。
+> 只支持本地编号写法（`:0` / `:1` / `:2`）。`127.0.0.1:10.0` 这种会归一化成 `:10`。
 
 ### 端口转发
 
-`POST /api/v1/forward {"listen":8080,"port":80}` 之后，本机 `:8080` 会转发到容器里的 `:80`，本质是 `127.0.0.1` 上的端口映射，用来把容器内的服务（比如 ttyd、HTTP 应用）暴露出来。
+`POST /api/v1/forward {"listen":8080,"port":80}` 之后，本机 `:8080` 会转发到容器里的 `:80`，用来把容器内的服务（ttyd、HTTP 应用）暴露出来。
+
+---
 
 ## 命令行客户端 prl（静态）
 
-Release 里附 `prl-cli-v37.3.zip`，含三个静态二进制（arm64 / armv7 / amd64）和源码：
+Release 附 `prl-cli` 源码，含三个静态二进制（arm64 / armv7 / amd64）：
 
 ```bash
-unzip prl-cli-v37.3.zip && chmod +x prl-arm64
 ./prl-arm64 status
+```
+
+```bash
 ./prl-arm64 ls
-./prl-arm64 start alpine-minirootfs-3.24.0-x86_64 --display :1
-./prl-arm64 attach s01          # 交互式终端，Ctrl+] 退出
-./prl-arm64 exec alpine-minirootfs-3.24.0-x86_64 uname -a
-./prl-arm64 bridge s01 --listen 7001   # 终端转 TCP，nc 127.0.0.1 7001 直接进
+```
+
+```bash
+./prl-arm64 start ubuntu-rootfs-arm64 --display :1
+```
+
+```bash
+./prl-arm64 attach s01
+```
+
+```bash
+./prl-arm64 exec ubuntu-rootfs-arm64 uname -a
+```
+
+```bash
+./prl-arm64 bridge s01 --listen 7001
 ```
 
 全部命令见 `./prl-arm64 help`。零第三方依赖，可静态运行在任意 Linux（含 Termux）。
 
+---
+
 ## 跨架构模拟
 
-不用手动配 qemu。启动时自动 `detectRootfsArch` 探测 rootfs 真实架构，和你选的目标架构不一致就自动纠正，然后引导对应 `qemu-user`。
+不用手动配 qemu。启动时自动 `detectRootfsArch` 探测 rootfs 真实架构，和目标架构不一致就自动纠正，然后引导对应 `qemu-user`。
 
 支持 `x86_64` / `i386` / `arm` / `aarch64` / `m68k` / `ppc` / `ppc64` / `riscv64` / `riscv32`，已自动隐藏与本机相同的架构。
 
@@ -169,8 +303,8 @@ Android 16 的 W^X 禁止从 app 私有 `files/` 目录 mmap 可执行 `.so`，�
 所以：
 
 - 全部 qemu 二进制和依赖库打进 `nativeLibraryDir`（`jniLibs/`）
-- 13 个无版本号后缀的库直接复制进 `jniLibs/`
-- 10 个带 SONAME 版本号的库（`libglib-2.0.so.0`、`libdw.so.1`、`libz.so.1` 等）AGP 会按 `lib*.so` 规则过滤掉，改用 ndk-build `PREBUILT` + `LOCAL_MODULE_FILENAME` 编译，再用 `zip -0 -r` 追加进 APK 的 `lib/<abi>/`，最后 `zipalign` + `apksigner` 重签名
+- 无版本号后缀的库直接复制进 `jniLibs/`
+- 带 SONAME 版本号的库（`libglib-2.0.so.0`、`libdw.so.1`、`libz.so.1` 等）AGP 会按 `lib*.so` 规则过滤，改用 ndk-build `PREBUILT` + `LOCAL_MODULE_FILENAME` 编译，再用 `zip -0 -r` 追加进 APK 的 `lib/<abi>/`
 
 `assets/qemu/arm64/lib/` 23 个库，`assets/qemu/arm/lib/` 22 个库。
 
@@ -178,31 +312,86 @@ Android 16 的 W^X 禁止从 app 私有 `files/` 目录 mmap 可执行 `.so`，�
 
 ## 构建
 
-依赖 JDK 17、Android SDK（platform 36 / build-tools 34.0.0）、NDK 26.1。
+依赖 JDK 17、Android SDK（platform 36 / build-tools 34.0.0）、NDK 26.1、Go 1.23。
+
+**1. 网页桌面（前端）**
 
 ```bash
-# Android 12+ (targetSdk 34)
-gradle :app:assembleHiRelease
-
-# Android 9-11 (targetSdk 28)
-gradle :app:assembleLoRelease
+cd /home/user/manjaro-ui
+npx vite build
 ```
 
-**注意**：AGP 构建完的 APK 缺 10 个带版本号后缀的 qemu 库，必须手动补齐再签名：
+```bash
+rm -rf /home/user/prl-src/enhance-src/webdesk
+```
 
 ```bash
-MB=app/build/intermediates/merged_jni_libs/hiRelease/mergeHiReleaseJniLibFolders/out
-mkdir -p /tmp/qemulibs/lib/arm64-v8a /tmp/qemulibs/lib/armeabi-v7a
-for f in libglib-2.0.so.0 libgmodule-2.0.so.0 libdw.so.1 libelf.so.1 libhogweed.so.6 \
-         libnettle.so.8 libz.so.1 libzstd.so.1 liblzma.so.5 libbz2.so.1.0; do
-  cp $MB/arm64-v8a/$f /tmp/qemulibs/lib/arm64-v8a/
-  cp $MB/armeabi-v7a/$f /tmp/qemulibs/lib/armeabi-v7a/
-done
-cp app/build/outputs/apk/hi/release/app-hi-release.apk /tmp/app-unsigned.apk
-cd /tmp/qemulibs && zip -0 -r -q /tmp/app-unsigned.apk lib/
-zipalign -f 4 /tmp/app-unsigned.apk /tmp/app-aligned.apk
-apksigner sign --ks keystore/debug.keystore --ks-pass pass:android \
-  --key-pass pass:android --out /tmp/app-signed.apk /tmp/app-aligned.apk
+cp -a /home/user/manjaro-ui/dist /home/user/prl-src/enhance-src/webdesk
+```
+
+**2. 增强包（Go，交叉编译进 jniLibs）**
+
+arm64：
+
+```bash
+cd /home/user/prl-src/enhance-src
+```
+
+```bash
+export CGO_ENABLED=1
+export GOOS=android
+export GOARCH=arm64
+export CC=/home/user/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+```
+
+```bash
+go build -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=65536" -o /home/user/prl-src/app/src/main/jniLibs/arm64-v8a/libprlx.so .
+```
+
+armv7：
+
+```bash
+export GOARCH=arm
+export GOARM=7
+export CC=/home/user/android-sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
+```
+
+```bash
+go build -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=65536" -o /home/user/prl-src/app/src/main/jniLibs/armeabi-v7a/libprlx.so .
+```
+
+> 输出目录必须是 `app/src/main/jniLibs/<abi>/`。编到别处 gradle 不会带进 APK。
+> 改过 so 后先删掉合并中间产物，避免打到旧包：
+
+```bash
+rm -rf /home/user/prl-src/app/build/intermediates/merged_jni_libs /home/user/prl-src/app/build/intermediates/merged_native_libs /home/user/prl-src/app/build/intermediates/stripped_native_libs
+```
+
+**3. APK**
+
+```bash
+cd /home/user/prl-src
+```
+
+```bash
+env JAVA_HOME="/home/user/jdk-17.0.12+7" ANDROID_HOME=/home/user/android-sdk PATH="/home/user/jdk-17.0.12+7/bin:$PATH" /home/user/gradle-dist/gradle-8.11.1/bin/gradle :app:assembleHiRelease -x lintVitalAnalyzeHiRelease -x lintVitalReportHiRelease -x lintVitalHiRelease --no-daemon --console=plain --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1900m -XX:MaxMetaspaceSize=512m"
+```
+
+产物在 `app/build/outputs/apk/hi/release/`：`app-hi-arm64-v8a-release.apk`、
+`app-hi-armeabi-v7a-release.apk`、`app-hi-universal-release.apk`。
+
+**4. 验签与版本核验**
+
+```bash
+/home/user/android-sdk/build-tools/34.0.0/aapt2 dump badging app-hi-arm64-v8a-release.apk | head -1
+```
+
+```bash
+unzip -p app-hi-arm64-v8a-release.apk lib/arm64-v8a/libprlx.so | strings | grep -o "39.7.71" | head -1
+```
+
+```bash
+/home/user/android-sdk/build-tools/34.0.0/apksigner verify --print-certs app-hi-arm64-v8a-release.apk | grep SHA-256
 ```
 
 签名固定用项目内 `keystore/debug.keystore`（`android`/`android`），保证覆盖升级不丢 rootfs。
@@ -221,27 +410,42 @@ app/src/
     TerminalActivity.java  终端窗口：多标签 / 快捷键栏 / 最小化 / 窗口注册表
     TermuxTerminal.java    Termux 终端封装：pty、修饰键、view 可见性
     WebTerminalActivity.java  ttyd web 终端
-    ProotInstaller.java    proot 命令拼装 + env 注入（PULSE_SERVER / DISPLAY / QEMU）
-    SimConfig.java         files/config/launch.conf（真实模拟开关 + 跨架构 + 命令模板）
-    ContainerService.java  前台服务：容器会话后台保活
+    ApiServer.java         本地 API + 增强包托管：/api/v1/* 与 /api/* 桥接
     X11Support.java        X11 双模式启动 + XKB + 版本检测
+    ProotInstaller.java    proot 命令拼装 + env 注入（PULSE_SERVER / DISPLAY / QEMU）
+    SimConfig.java         enhance.conf / realSim / 启动模板
+    ContainerService.java  前台服务：容器会话后台保活
     AudioSupport.java      pulseaudio 启停 + TCP 4713
-    AudioBridge.java       AudioTrack ↔ FIFO PCM 桥（焦点先行 + 可播性探测）
+    AudioBridge.java       AudioTrack ↔ FIFO PCM 桥
     AudioService.java      mediaPlayback 前台服务
     QemuSupport.java       qemu-user 跨架构引导
     GpuSupport.java        llvmpipe / Wayland env（无 VirGL）
     TtydService.java       ttyd web 终端服务
-  main/java/com/termux/terminal/    Termux terminal-emulator 源码（18 个类）
+  main/java/com/termux/terminal/    Termux terminal-emulator 源码
   main/java/com/termux/view/        Termux terminal-view 源码
-  main/jni/                 termux.c + Android.mk（libtermux.so + 10 个 PREBUILT 库）
-  main/jniLibs/<abi>/       libproot / libproot_loader / libpulseaudio / libtermux / qemu + 依赖
+  main/jni/                 termux.c + Android.mk
+  main/jniLibs/<abi>/       libproot / libproot_loader / libpulseaudio / libtermux / libprlx / qemu + 依赖
   main/assets/qemu/<abi>/lib/   内置 qemu 运行时（arm64 23 个 / arm 22 个）
-  main/assets/audio/<abi>/      pulseaudio 17.0 运行时（Termux deb 解包）
-  main/assets/proot/            proot 静态二进制（.so 命名，装后 exec）
+  main/assets/audio/<abi>/      pulseaudio 17.0 运行时
+  main/assets/proot/            proot 静态二进制
   main/assets/termux-exec/      termux-exec（容器内命令包装）
   main/assets/x11/loader.apk    旧版 loader stub
   hi/AndroidManifest.xml    targetSdk 34
   lo/AndroidManifest.xml    targetSdk 28
+
+enhance-src/                增强包（Go）：webdesk 服务、xwin 流、wayvnc、ttyd
+  main.go                   路由与启动
+  xwin.go / xstream.go      X 窗口枚举、抓图、输入
+  wayvnc.go                 合成器 + wayvnc 多输出编排
+  wayvnc_stream.go          RFB 客户端与 JPEG 转码
+  vnc_client.go             RFB 握手 / 输入
+  env.go                    guestEnv：容器命令与 GUI 的环境注入
+  ttyd.go                   web 终端（pty + xterm.js）
+  noroot.go / shim/         sway 躲 setuid 的 LD_PRELOAD 垫片
+  webdesk/                  前端构建产物（go:embed）
+
+manjaro-ui/                 网页桌面前端（Vue 3 + Vite）
+keystore/debug.keystore     固定签名（覆盖升级不丢 rootfs）
 ```
 
 ---
@@ -250,11 +454,14 @@ app/src/
 
 | 项目 | 状态 |
 |---|---|
-| Android 16（天玑 7300-Ultra） | 已验证：`ubuntu-amd64` / `alpine` 跨架构正常 |
+| Android 16（天玑 7300-Ultra） | 已验证：`ubuntu-rootfs-arm64` 与 `ubuntu-amd64` 跨架构正常 |
 | Android 12+ | 支持（W^X 限制已通过 nativeLibraryDir 绕过） |
 | Android 9-11 | `lo` 变体 |
 | arm64-v8a / armeabi-v7a | 两套 qemu 都内置，离线可用 |
+| Xvfb / X11 程序 | 可用，Xvfb 改手动启动；无 GPU，软渲染 |
+| sway / wayvnc | 可用，headless + pixman；0.5.x 才支持 `-o` 多输出 |
 | VirGL / Mesa Zink 硬件加速 | 不支持，纯 llvmpipe 软渲染 |
+| Firefox in proot | 需关闭内容沙箱与 GPU 加速（prlx 已自动注入 `MOZ_DISABLE_*`、`LIBGL_ALWAYS_SOFTWARE`） |
 
 ---
 
@@ -262,10 +469,12 @@ app/src/
 
 打包/借鉴了这些开源项目：
 
-- **[Termux](https://github.com/termux/termux-app)** — `terminal-emulator` / `terminal-view` 源码（ANSI 与 pty 基础）、`assets/audio/` 内 pulseaudio 17.0 与 libpulse（GPLv2/LGPL）
+- **[Termux](https://github.com/termux/termux-app)** — `terminal-emulator` / `terminal-view` 源码、`assets/audio/` 内 pulseaudio 17.0 与 libpulse（GPLv2/LGPL）
 - **[proot](https://github.com/proot/proot)** — 用户空间 chroot（静态编译，GPLv2）
 - **[pulseaudio](https://gitlab.freedesktop.org/pulseaudio/pulseaudio)** — 声音服务器（LGPLv2.1）
 - **[Termux:X11](https://github.com/termux/termux-x11)** — X server 与 `app_process` 启动方式
+- **[sway](https://github.com/swaywm/sway) / [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots)** — Wayland 合成器
+- **[wayvnc](https://github.com/any1/wayvnc) / [neatvnc](https://github.com/any1/neatvnc)** — VNC 服务与 RFB 编码
 - **[tur-packages](https://github.com/termux-user-repository/tur)** — qemu-user 跨架构包
 - **[Tiny Container](https://github.com/Cateners/tiny_container)** — 「运行带有容器检测的二进制」启动命令参考
 - **[PCL](https://github.com/Meloong-Git/PCL)** — 蓝色 UI 风格参考
