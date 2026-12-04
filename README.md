@@ -12,7 +12,7 @@
 <img src="docs/screenshots/04-neofetch-armv7.jpg" width="24%" />
 </p>
 
-当前版本 **v39.7.74 / 1.19.0**（versionCode 174）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
+当前版本 **v39.7.75 / 1.19.0**（versionCode 175）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
 
 ---
 
@@ -39,9 +39,9 @@
 ## 快速开始
 
 1. 从 [Releases](https://github.com/1103425772/PRootLauncher/releases) 下载对应包：
-   - `PRootLauncher-v39.7.74-arm64-v8a.apk`（96 MB）—— 绝大多数手机（arm64）
-   - `PRootLauncher-v39.7.74-armeabi-v7a.apk`（88 MB）—— 老 32 位设备
-   - `PRootLauncher-v39.7.74-universal.apk`（176 MB）—— 两种 ABI 都要时用这个
+   - `PRootLauncher-v39.7.75-arm64-v8a.apk`（96 MB）—— 绝大多数手机（arm64）
+   - `PRootLauncher-v39.7.75-armeabi-v7a.apk`（88 MB）—— 老 32 位设备
+   - `PRootLauncher-v39.7.75-universal.apk`（176 MB）—— 两种 ABI 都要时用这个
 
    分 ABI 的包里只装本架构的运行时：arm64 包不带 32 位的 audio / proot /
    termux-exec / qemu 依赖，armv7 包不带 arm64 那套。想在 64 位手机上跑
@@ -336,7 +336,7 @@ Android 16 的 W^X 禁止从 app 私有 `files/` 目录 mmap 可执行 `.so`，�
 
 ## 体积与包内容
 
-v39.7.74 起按 ABI 剪掉冗余资产，三包体积如下（压缩后）：
+v39.7.75 起按 ABI 剪掉冗余资产，三包体积如下（压缩后）：
 
 | 包 | 体积 | 内含运行时 |
 |---|---|---|
@@ -349,9 +349,10 @@ v39.7.74 起按 ABI 剪掉冗余资产，三包体积如下（压缩后）：
 `assets/audio/<other-abi>`、`assets/proot/<other-abi>`、`assets/termux-exec/<other-abi>`、
 `assets/qemu/<other-host>`，再 `zipalign` + `apksigner` 重签（同一个 debug.keystore）。
 
-另外 v39.7.74 移除了 `assets/x11/`（内置 `termux-x11.apk` 13.4 MB + loader stub）。
-现在的 X11 走 Xvfb + prlx 自建截图流，不再需要 Termux:X11 显示端；
-`X11Support.installTermuxX11` / `extractLoaderApk` 在资产缺失时会抛明确的中文错误。
+`assets/x11/`（内置 `termux-x11.apk` 13.4 MB + `loader.apk`）**已移除**：不再离线内置这个
+显示端安装包。要用 Termux:X11 请自行从其 releases 下载安装；X11 主链路是
+Xvfb + prlx 自建截图流，不依赖它。`X11Support.installTermuxX11` / `extractLoaderApk`
+在资产缺失时抛明确的中文错误，不会空指针。
 
 arm64 包里仍保留 `assets/proot/arm64-v8a/libexec/proot/loader32`（proot 加载 32 位
 rootfs 用的 loader），它是唯一一个 32 位 ELF，不是冗余。
