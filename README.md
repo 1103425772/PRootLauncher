@@ -12,7 +12,7 @@
 <img src="docs/screenshots/04-neofetch-armv7.jpg" width="24%" />
 </p>
 
-当前版本 **v39.7.73 / 1.19.0**（versionCode 173）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
+当前版本 **v39.7.74 / 1.19.0**（versionCode 174）。下载见 [Releases](https://github.com/1103425772/PRootLauncher/releases)。
 
 ---
 
@@ -39,9 +39,14 @@
 ## 快速开始
 
 1. 从 [Releases](https://github.com/1103425772/PRootLauncher/releases) 下载对应包：
-   - `PRootLauncher-v39.7.73-arm64-v8a.apk` —— 绝大多数手机（arm64）
-   - `PRootLauncher-v39.7.73-armeabi-v7a.apk` —— 老 32 位设备
-   - `PRootLauncher-v39.7.73-universal.apk` —— 不确定架构时用这个
+   - `PRootLauncher-v39.7.74-arm64-v8a.apk`（96 MB）—— 绝大多数手机（arm64）
+   - `PRootLauncher-v39.7.74-armeabi-v7a.apk`（88 MB）—— 老 32 位设备
+   - `PRootLauncher-v39.7.74-universal.apk`（176 MB）—— 两种 ABI 都要时用这个
+
+   分 ABI 的包里只装本架构的运行时：arm64 包不带 32 位的 audio / proot /
+   termux-exec / qemu 依赖，armv7 包不带 arm64 那套。想在 64 位手机上跑
+   **armhf（32 位）rootfs**，请用 universal 包；arm64 包里已经带了
+   `lib/arm64-v8a/libqemu_arm.so` 与 proot 的 `loader32`，纯 proot 场景仍可跑 32 位 rootfs。
 2. 安装后打开，主界面已预填 Alpine 官方源地址，直接点「下载并解压」。
 3. 列表里出现的发行版点「启动」进终端，输 `neofetch` 试试。
 4. 想跑图形桌面，打开浏览器访问 `http://127.0.0.1:8900`，用网页桌面里的
@@ -329,6 +334,28 @@ Android 16 的 W^X 禁止从 app 私有 `files/` 目录 mmap 可执行 `.so`，�
 
 ---
 
+## 体积与包内容
+
+v39.7.74 起按 ABI 剪掉冗余资产，三包体积如下（压缩后）：
+
+| 包 | 体积 | 内含运行时 |
+|---|---|---|
+| arm64-v8a | 96 MB | `assets/{audio,proot,termux-exec}/arm64-v8a` + `assets/qemu/arm64` + 35 个 `libqemu_*.so` |
+| armeabi-v7a | 88 MB | `assets/{audio,proot,termux-exec}/armeabi-v7a` + `assets/qemu/arm` + 35 个 `libqemu_*.so` |
+| universal | 176 MB | 两套都在 |
+
+`splits.abi` 只切 `lib/`，`assets/` 是全量打包的。所以构建末尾挂了
+`pruneSplitAssets`：assemble 之后按 APK 文件名判断 ABI，用 `zip -d` 删掉错配的
+`assets/audio/<other-abi>`、`assets/proot/<other-abi>`、`assets/termux-exec/<other-abi>`、
+`assets/qemu/<other-host>`，再 `zipalign` + `apksigner` 重签（同一个 debug.keystore）。
+
+另外 v39.7.74 移除了 `assets/x11/`（内置 `termux-x11.apk` 13.4 MB + loader stub）。
+现在的 X11 走 Xvfb + prlx 自建截图流，不再需要 Termux:X11 显示端；
+`X11Support.installTermuxX11` / `extractLoaderApk` 在资产缺失时会抛明确的中文错误。
+
+arm64 包里仍保留 `assets/proot/arm64-v8a/libexec/proot/loader32`（proot 加载 32 位
+rootfs 用的 loader），它是唯一一个 32 位 ELF，不是冗余。
+
 ## 构建
 
 依赖 JDK 17、Android SDK（platform 36 / build-tools 34.0.0）、NDK 26.1、Go 1.23。
@@ -448,7 +475,6 @@ app/src/
   main/assets/audio/<abi>/      pulseaudio 17.0 运行时
   main/assets/proot/            proot 静态二进制
   main/assets/termux-exec/      termux-exec（容器内命令包装）
-  main/assets/x11/loader.apk    旧版 loader stub
   hi/AndroidManifest.xml    targetSdk 34
   lo/AndroidManifest.xml    targetSdk 28
 
