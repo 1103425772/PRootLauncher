@@ -39,17 +39,20 @@
 ## 快速开始
 
 1. 从 [Releases](https://github.com/1103425772/PRootLauncher/releases) 下载对应包：
-   - `PRootLauncher-v39.7.75-arm64-v8a.apk`（96 MB）—— 绝大多数手机（arm64）
-   - `PRootLauncher-v39.7.75-armeabi-v7a.apk`（88 MB）—— 老 32 位设备
-   - `PRootLauncher-v39.7.75-universal.apk`（176 MB）—— 两种 ABI 都要时用这个
+   - `PRootLauncher-v39.7.76-arm64-v8a.apk`（67 MB）—— 绝大多数手机（arm64）
+   - `PRootLauncher-v39.7.76-armeabi-v7a.apk`（61 MB）—— 老 32 位设备
+   - `PRootLauncher-v39.7.76-universal.apk`（120 MB）—— 两种 ABI 都要时用这个
 
    分 ABI 的包里只装本架构的运行时：arm64 包不带 32 位的 audio / proot /
    termux-exec / qemu 依赖，armv7 包不带 arm64 那套。想在 64 位手机上跑
    **armhf（32 位）rootfs**，请用 universal 包；arm64 包里已经带了
    `lib/arm64-v8a/libqemu_arm.so` 与 proot 的 `loader32`，纯 proot 场景仍可跑 32 位 rootfs。
-2. 安装后打开，主界面已预填 Alpine 官方源地址，直接点「下载并解压」。
-3. 列表里出现的发行版点「启动」进终端，输 `neofetch` 试试。
-4. 想跑图形桌面，打开浏览器访问 `http://127.0.0.1:8900`，用网页桌面里的
+2. **先装扩展包**：v39.7.76 起桌面和 qemu 依赖库不内置。打开浏览器访问
+   `http://127.0.0.1:8900` 会看到安装引导页，装 `webdesk.zip`（桌面）与 `qemu.zip`
+   （要跑异构 rootfs 才需要）。两个包都在同一个 Release 里。
+3. 安装后打开 App，主界面已预填 Alpine 官方源地址，直接点「下载并解压」。
+4. 列表里出现的发行版点「启动」进终端，输 `neofetch` 试试。
+5. 想跑图形桌面，打开浏览器访问 `http://127.0.0.1:8900`，用网页桌面里的
    「Wayland 多窗口」或 xapp 图标。
 
 装应用需要给「所有文件访问权限」，否则解压 rootfs 会失败。
@@ -334,15 +337,96 @@ Android 16 的 W^X 禁止从 app 私有 `files/` 目录 mmap 可执行 `.so`，�
 
 ---
 
+## 扩展包（桌面 / qemu / 自定义站点）
+
+从 v39.7.76 起，**Web 桌面和 qemu 依赖库不再打进 APK**，改成 zip 扩展包，装到
+`/data/data/com.proot.launcher/files/ext/<id>/`。这样 APK 只留必要的运行时，想用什么装什么。
+
+### 官方三个包
+
+| 包 | type | 作用 |
+|---|---|---|
+| `webdesk.zip` | `webdesk` | Web 桌面（`http://127.0.0.1:8900/` 的首页），必须有 `files/index.html` |
+| `qemu.zip` | `qemu` | 跨架构模拟器的依赖库（`files/arm64/lib`、`files/arm/lib`），跑异构 rootfs 必需 |
+| 自定义 | `web` | 你的静态站点，装完挂在 `/ext/<id>/` |
+
+### 安装
+
+1. **没装桌面时**：打开 `http://127.0.0.1:8900/` 会看到安装引导页，可以直接选本地 zip、或填 zip 直链。装 webdesk 后刷新即进桌面。
+2. **桌面里的「扩展」应用**：列表、上传 zip 安装、卸载都在这里。
+3. **命令行**（手机上有 curl 就行）：
+   ```
+   curl -X POST --data-binary @webdesk.zip "http://127.0.0.1:8900/api/ext/install?name=webdesk.zip"
+   curl -X POST "http://127.0.0.1:8900/api/ext/install?url=https://example.com/webdesk.zip"
+   curl "http://127.0.0.1:8900/api/ext/list"
+   curl -X POST "http://127.0.0.1:8900/api/ext/uninstall?id=webdesk"
+   ```
+
+### 包格式
+
+```
+myext.zip
+├── manifest.json      # 必须在根目录
+└── files/…            # 任意内容，装完是 files/ext/<id>/files/
+```
+
+`manifest.json`：
+
+```json
+{
+  "id": "myext",
+  "name": "我的扩展",
+  "version": "1.0.0",
+  "type": "web",
+  "entry": "index.html",
+  "desc": "一句话说明"
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 必填。小写字母/数字/`_`/`-`，1~32 位，同时是安装目录名 |
+| `type` | `webdesk` / `qemu` / `web` / `any` |
+| `version` | 任意字符串，扩展页会显示 |
+| `entry` | 默认 `index.html` |
+| `desc` | 可选 |
+
+安装时会拒绝路径穿越（`../`）、单文件 >256MB、解压总量 >1GB；重复安装同 id 是覆盖（先删旧目录再原子替换）。
+
+### 自己写一个扩展（3 分钟）
+
+```bash
+mkdir -p myext/files
+cat > myext/manifest.json <<'JSON'
+{"id":"myext","name":"我的扩展","version":"1.0.0","type":"web"}
+JSON
+echo '<h1>Hello from my ext</h1>' > myext/files/index.html
+cd myext && zip -r ../myext.zip manifest.json files
+```
+
+装进去后访问 `http://127.0.0.1:8900/ext/myext/`（`/ext/myext` 会 302 到 index.html）。
+`type=any` 也一样挂载，区别只是语义；`type=webdesk` 会接管根路径，`type=qemu` 供模拟器用。
+
+桌面包就是 `manjaro-ui/dist` 整个塞进 `files/`：
+
+```bash
+mkdir -p webdesk && cp -a manjaro-ui/dist webdesk/files
+cp manifest-webdesk.json webdesk/manifest.json
+cd webdesk && zip -rq9 ../webdesk.zip manifest.json files
+```
+
 ## 体积与包内容
 
 v39.7.75 起按 ABI 剪掉冗余资产，三包体积如下（压缩后）：
 
 | 包 | 体积 | 内含运行时 |
 |---|---|---|
-| arm64-v8a | 96 MB | `assets/{audio,proot,termux-exec}/arm64-v8a` + `assets/qemu/arm64` + 35 个 `libqemu_*.so` |
-| armeabi-v7a | 88 MB | `assets/{audio,proot,termux-exec}/armeabi-v7a` + `assets/qemu/arm` + 35 个 `libqemu_*.so` |
-| universal | 176 MB | 两套都在 |
+| arm64-v8a | 67 MB | `assets/{audio,proot,termux-exec}/arm64-v8a` + 35 个 `libqemu_*.so` |
+| armeabi-v7a | 61 MB | `assets/{audio,proot,termux-exec}/armeabi-v7a` + 35 个 `libqemu_*.so` |
+| universal | 120 MB | 两套都在 |
+
+v39.7.76 起桌面（webdesk）不再 `go:embed` 进 `libprlx.so`（so 从 30.6 MB 降到 9.6 MB），
+qemu 依赖库也移出 APK —— 这两样都变成扩展包，见上一节。
 
 `splits.abi` 只切 `lib/`，`assets/` 是全量打包的。所以构建末尾挂了
 `pruneSplitAssets`：assemble 之后按 APK 文件名判断 ABI，用 `zip -d` 删掉错配的
